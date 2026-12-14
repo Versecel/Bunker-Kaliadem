@@ -1,0 +1,6 @@
+{
+  "name": "Bunker Kaliadem — Merapi Historical Archive & 3D Memorial",
+  "description": "An interactive historical archive, 3D virtual tour, multilingual audio guide, and guided tour portal documenting Bunker Kaliadem and the Mount Merapi eruptions of 2006 and 2010.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
