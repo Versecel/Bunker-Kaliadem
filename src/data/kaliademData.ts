@@ -437,6 +437,100 @@ export const ARCHIVAL_PHOTOS: ArchivalPhotoItem[] = [
       },
     ],
   },
+  {
+    id: 'interior-tunnel-hall',
+    accessionCode: 'BK-ARC-1104',
+    plateLabel: 'Plate III · Corrugated Tunnel & Rock Mound',
+    title: 'Main Subterranean Chamber & Volcanic Boulder',
+    location: 'Inside Bunker Kaliadem · Looking Toward Exit Stairs',
+    imageSrc: '/assets/aistudio/IMG_1104_ed76403d.jpeg',
+    alt: 'Interior of Bunker Kaliadem showing curved corrugated steel ceiling, bulkhead lamps, white tiled floor, central volcanic ash and boulder mound with flower offerings, and three doorways at the end wall.',
+    caption:
+      'Inside the corrugated steel barrel-vault chamber looking toward the three-doorway exit wall: the bathroom on the left, open double iron doors leading up the concrete stairs in the center, and the central solidified volcanic block.',
+    supportsBurialOverlay: false,
+    hotspots: [
+      {
+        id: 'hs-mound',
+        number: '01',
+        xPercent: 51,
+        yPercent: 64,
+        title: 'Solidified Volcanic Mound & Offerings',
+        eraTag: '2010 Eruption Remnant',
+        description:
+          'Resting on the tiled floor in the center of the hall is a massive solidified block of volcanic mud and rock surrounded by basalt boulders, bearing traditional Javanese flower offerings.',
+        forensicFact: 'Preserved in situ as a tangible reminder of the pyroclastic forces that overwhelmed the vault.',
+      },
+      {
+        id: 'hs-arch-vault',
+        number: '02',
+        xPercent: 52,
+        yPercent: 18,
+        title: 'Corrugated Steel Arch Ceiling & Lamps',
+        eraTag: 'Structural Vaulting',
+        description:
+          'Ribbed galvanized steel arches spring from weathered concrete dado walls, fitted with caged industrial bulkhead lamps and an overhead central pendant.',
+        forensicFact: 'Designed to distribute extreme overburden loads from volcanic tephra above.',
+      },
+      {
+        id: 'hs-three-doors',
+        number: '03',
+        xPercent: 40,
+        yPercent: 44,
+        title: 'Exit Stairs, Double Doors & Left Bathroom',
+        eraTag: 'Portal & Bathroom Axis',
+        description:
+          'From left to right along the end wall sit the tiled bathroom (with its dark water tank visible), the main double iron doors opening onto steep concrete exit stairs, and the right utility alcove.',
+        forensicFact: 'Sarjono was found near this central doorway at 7:15 AM WIB; Sudarwanto inside the left bathroom at 7:50 AM WIB.',
+      },
+    ],
+  },
+  {
+    id: 'aerial-memorial-grounds',
+    accessionCode: 'BK-ARC-5145',
+    plateLabel: 'Plate IV · Aerial Grounds & Tower',
+    title: 'Memorial Grounds, Tower & Merapi Slope',
+    location: 'Kaliadem Memorial Precinct · Cangkringan',
+    imageSrc: '/assets/aistudio/image_514566a6.jpeg',
+    alt: 'Wide elevated view of Bunker Kaliadem showing the stepped stone-cobble terrace, Bunker Kaliadem sign, 3-story brick-and-blue observation tower on the right, volcanic trail, and Mount Merapi behind.',
+    caption:
+      'Elevated view across the excavated memorial plaza showing the Bunker Kaliadem stepped masonry terrace, the three-story observation tower on the east flank, and the volcanic debris corridor leading up toward Mount Merapi.',
+    supportsBurialOverlay: true,
+    hotspots: [
+      {
+        id: 'hs-tower',
+        number: '01',
+        xPercent: 82,
+        yPercent: 72,
+        title: 'Three-Story Observation Tower (Gardu Pandang)',
+        eraTag: 'Memorial Precinct Landmark',
+        description:
+          'Standing beside the bunker plaza, this three-tier brick-and-blue viewing tower allows visitors and monitors to survey Kali Gendol and the southern crater rim.',
+        forensicFact: 'Offers a clear panoramic vantage point over the 2006 and 2010 pyroclastic paths.',
+      },
+      {
+        id: 'hs-terrace-steps',
+        number: '02',
+        xPercent: 49,
+        yPercent: 68,
+        title: 'Tiered Stone-Cobble Retaining Terrace',
+        eraTag: 'Post-2010 Reconstruction',
+        description:
+          'Four semicircular stone-and-mortar terraces rise directly above the submerged concrete portal, crowned by the orange Bunker Kaliadem letters.',
+        forensicFact: 'In November 2010, volcanic sand completely buried the portal below these terraces.',
+      },
+      {
+        id: 'hs-trail',
+        number: '03',
+        xPercent: 50,
+        yPercent: 44,
+        title: 'Southern Pyroclastic Debris Corridor',
+        eraTag: '4.5 km to Crater Rim',
+        description:
+          'A pale grey trail of volcanic sand and scrub winds straight up toward Mount Merapi’s forested foothills and active smoking summit.',
+        forensicFact: 'Pyroclastic density currents crossed this slope at up to 100 km/h in June 2006.',
+      },
+    ],
+  },
 ];
 
 export interface AudioChapter {

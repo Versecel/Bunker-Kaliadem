@@ -63,7 +63,7 @@ export const InteractivePhotoArchive: React.FC<InteractivePhotoArchiveProps> = (
                       : 'border-[#D6CEBE] bg-[#FBF9F5] text-[#57534E] hover:text-[#1C1917]'
                   }`}
                 >
-                  {photo.plateLabel.split('·')[0].trim()} · {photo.id === 'exterior-monument' ? 'Exterior & Merapi' : 'Interior Bathroom'}
+                  {photo.plateLabel}
                 </button>
               );
             })}
