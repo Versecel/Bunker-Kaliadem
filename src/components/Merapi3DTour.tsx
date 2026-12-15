@@ -19,13 +19,16 @@ import {
   createBathroomTileTexture,
   createCleanConcreteTexture,
   createCobbleMasonryTexture,
+  createCorrugatedRoofSheetTexture,
   createCorrugatedSteelTextures,
   createFloorTileTextures,
   createFoliageTexture,
   createMerapiSlopeTexture,
   createMottledPlasterTexture,
   createMudSpillTexture,
+  createShopBannerTexture,
   createSteelDoorTexture,
+  createTimberSidingTexture,
   createVolcanicTerrainTexture,
   createVolcanicTuffTexture,
 } from '../three/bunkerTextures';
@@ -34,6 +37,7 @@ export type TourEra = 'pre2006' | 'post2006' | '2010' | 'present';
 export type ViewMode = 'orbit' | 'pov';
 export type CameraPresetId =
   | 'overview'
+  | 'shops'
   | 'portal'
   | 'doors'
   | 'interiorHall'
@@ -111,9 +115,15 @@ const CAMERA_PRESETS: Record<
 > = {
   overview: {
     label: 'Symmetrical Overview',
-    pos: [0, 10.2, 26.5],
-    target: [0, 7.5, -18],
-    fov: 50,
+    pos: [0, 12.2, 39.5],
+    target: [0, 6.4, -18],
+    fov: 52,
+  },
+  shops: {
+    label: 'Gift Shops & Plaza',
+    pos: [-6.8, 1.8, 28.5],
+    target: [0.5, 0.2, 16.5],
+    fov: 48,
   },
   portal: {
     label: 'Entrance Steps',
@@ -211,7 +221,7 @@ function quinticStep(t: number): number {
   return c * c * c * (c * (c * 6 - 15) + 10);
 }
 
-// Shared terrain height function so trees, rocks, gazebos, and fences sit flush on the ground
+// Shared terrain height function so trees, rocks, gazebos, and foreground shops sit flush on ground
 function getTerrainHeight(x: number, z: number): number {
   // Exact rectangular pit cutout for the sunken bunker entrance & subterranean hall
   if (Math.abs(x) < 3.05 && z > -9.75 && z < 6.24) {
@@ -228,6 +238,14 @@ function getTerrainHeight(x: number, z: number): number {
     const trailCurve = Math.sin(z * 0.08) * 1.4;
     const baseSlope = Math.max(0, 2.2 - z) * 0.145;
     y = baseSlope + Math.sin((x + trailCurve) * 0.22) * Math.cos(z * 0.16) * 0.42;
+  } else if (z > 12.5) {
+    // Terraced foreground drop in front of the plaza promenade for the gift shops & warungs
+    const dropT = quinticStep((z - 12.5) / 2.6);
+    const latFade = Math.abs(x) <= 20 ? 1 : 1 - quinticStep((Math.abs(x) - 20) / 8);
+    y = -dropT * 1.85 * latFade;
+    if (z > 24.5) {
+      y += quinticStep((z - 24.5) / 8.5) * 0.75 * latFade;
+    }
   } else if (distPlaza > 12) {
     y = Math.sin(x * 0.11) * Math.cos(z * 0.11) * 0.62;
   }
@@ -304,7 +322,7 @@ function isPovWalkable(
   currentFloorY: number,
   doorsOpen: boolean
 ): boolean {
-  if (x < -24 || x > 24 || z < -22 || z > 20) return false;
+  if (x < -24 || x > 24 || z < -22 || z > 28.5) return false;
 
   const isUnderground = currentFloorY < -0.28;
   const inPitBox = Math.abs(x) < 3.42 && z > -9.9 && z < 6.32;
@@ -348,6 +366,16 @@ function isPovWalkable(
     return false;
   }
 
+  // Promenade guardrail along z = 12.6..13.1 (open only at central terrace stairs |x| <= 1.45)
+  if (z >= 12.45 && z <= 13.15 && Math.abs(x) > 1.45 && Math.abs(x) < 19.8) {
+    return false;
+  }
+
+  // Keep player outside terraced shop footprints (open along central avenue |x| <= 1.55 & sidewalk z >= 20.4)
+  if (z >= 14.3 && z <= 20.3 && Math.abs(x) >= 1.8 && Math.abs(x) <= 19.6) {
+    return false;
+  }
+
   // Keep player outside observation tower plinth & gazebos on outdoor plaza
   if (Math.hypot(x - 9.2, z - 3.4) < 2.25) return false;
   if (Math.hypot(x - 8.4, z + 10.5) < 1.65) return false;
@@ -358,13 +386,17 @@ function isPovWalkable(
 }
 
 function getPovFloorY(x: number, z: number, currentFloorY: number): number {
-  const isUndergroundOrEntering = currentFloorY < -0.22 || (Math.abs(x) <= 2.4 && z >= 4.0);
+  const isUndergroundOrEntering = currentFloorY < -0.22 || (Math.abs(x) <= 2.4 && z >= 4.0 && z <= 6.4);
   if (isUndergroundOrEntering && Math.abs(x) <= 2.55 && z >= -9.5 && z <= 6.32) {
     if (z >= 4.14) {
       const t = THREE.MathUtils.clamp((6.18 - z) / (6.18 - 4.14), 0, 1);
       return -t * 2.0;
     }
     return BUNKER_FLOOR_Y;
+  }
+  if (z >= 12.6 && z <= 15.6 && Math.abs(x) <= 1.6) {
+    const t = quinticStep((z - 12.6) / 3.0);
+    return -t * 1.85;
   }
   return getDirtMoundHeight(x, z);
 }
@@ -377,6 +409,11 @@ const POV_SPAWNS: Record<
     pos: [0, EYE_HEIGHT, 8.2],
     yaw: 0,
     pitch: -0.14,
+  },
+  shops: {
+    pos: [0, -1.85 + EYE_HEIGHT, 23.2],
+    yaw: 0,
+    pitch: 0.05,
   },
   portal: {
     pos: [0, EYE_HEIGHT, 7.6],
@@ -682,6 +719,42 @@ export const Merapi3DTour: React.FC<Merapi3DTourProps> = ({
     foliageTex.anisotropy = maxAniso;
     const merapiSlopeTex = createMerapiSlopeTexture();
     merapiSlopeTex.anisotropy = maxAniso;
+    const roofRustTex = createCorrugatedRoofSheetTexture('rust');
+    roofRustTex.anisotropy = maxAniso;
+    const roofZincTex = createCorrugatedRoofSheetTexture('zinc');
+    roofZincTex.anisotropy = maxAniso;
+    const roofPatchTex = createCorrugatedRoofSheetTexture('patched');
+    roofPatchTex.anisotropy = maxAniso;
+    const timberSidingTex = createTimberSidingTexture();
+    timberSidingTex.anisotropy = maxAniso;
+    const bannerGiftLeftTex = createShopBannerTexture(
+      'TOKO OLEH-OLEH MERAPI',
+      'Kaos · Jaket · Kerajinan Vulkanik',
+      '#facc15',
+      '#b91c1c'
+    );
+    bannerGiftLeftTex.anisotropy = maxAniso;
+    const bannerWarungTex = createShopBannerTexture(
+      'WARUNG KOPI KALIADEM',
+      'Kopi Merapi · Gorengan · Teh Panas',
+      '#fef3c7',
+      '#15803d'
+    );
+    bannerWarungTex.anisotropy = maxAniso;
+    const bannerSouvenirRightTex = createShopBannerTexture(
+      'SOUVENIR & MERAPI JERSEY',
+      'Oleh-Oleh · Topi · Foto Kenangan',
+      '#e0f2fe',
+      '#0284c7'
+    );
+    bannerSouvenirRightTex.anisotropy = maxAniso;
+    const bannerJeepBaseTex = createShopBannerTexture(
+      'JEEP LAVA TOUR & GIFT',
+      'Tiket Rute · Galeri · Minuman Dingin',
+      '#fee2e2',
+      '#991b1b'
+    );
+    bannerJeepBaseTex.anisotropy = maxAniso;
 
     const cleanConcreteMat = new THREE.MeshStandardMaterial({
       map: cleanConcreteTex,
@@ -783,14 +856,20 @@ export const Merapi3DTour: React.FC<Merapi3DTourProps> = ({
       const trailCenter = Math.sin(z * 0.06) * 2.2;
       const distTrail = z < 15 && z > -55 ? Math.abs(x - trailCenter) : 99;
       const trailBlend = 1 - quinticStep((distTrail - 2.6) / 2.2);
-      const plazaDist = Math.max(Math.abs(x) - 11.5, Math.abs(z - 10.2) - 4.8, 0);
-      const plazaBlend = 1 - quinticStep(plazaDist / 3.2);
-      const gravelMix = Math.max(trailBlend, plazaBlend);
+      const plazaDist = Math.max(Math.abs(x) - 12.5, Math.abs(z - 9.2) - 4.0, 0);
+      const plazaBlend = 1 - quinticStep(plazaDist / 3.0);
+      const shopLaneDist = Math.max(Math.abs(x) - 18.5, Math.abs(z - 22.2) - 2.4, 0);
+      const shopLaneBlend = 1 - quinticStep(shopLaneDist / 2.6);
+      const gravelMix = Math.max(trailBlend, plazaBlend, shopLaneBlend * 0.85);
 
       const forestBlend = z < -22 ? quinticStep((-22 - z) / 14) : 0;
-      const grassR = THREE.MathUtils.lerp(0.56, 0.24, forestBlend);
-      const grassG = THREE.MathUtils.lerp(0.56, 0.39, forestBlend);
-      const grassB = THREE.MathUtils.lerp(0.39, 0.2, forestBlend);
+      const fgSlopeBlend = z > 13.0 && z < 26.0 ? 1 - quinticStep((Math.abs(z - 18.5) - 3.5) / 3.0) : 0;
+      let grassR = THREE.MathUtils.lerp(0.56, 0.24, forestBlend);
+      let grassG = THREE.MathUtils.lerp(0.56, 0.39, forestBlend);
+      let grassB = THREE.MathUtils.lerp(0.39, 0.2, forestBlend);
+      grassR = THREE.MathUtils.lerp(grassR, 0.35, fgSlopeBlend * 0.7);
+      grassG = THREE.MathUtils.lerp(grassG, 0.5, fgSlopeBlend * 0.7);
+      grassB = THREE.MathUtils.lerp(grassB, 0.24, fgSlopeBlend * 0.7);
 
       _c.setRGB(
         THREE.MathUtils.lerp(grassR, 0.71, gravelMix),
@@ -940,6 +1019,67 @@ export const Merapi3DTour: React.FC<Merapi3DTourProps> = ({
       plumePuffs.push({ mesh: puff, offset: i * 0.85, baseX: bx, baseY: by });
     }
     scene.add(merapiGroup);
+
+    // --- 2b. VOLUMETRIC-STYLE DRIFTING SKY CLOUDS ---
+    const skyCloudsGroup = new THREE.Group();
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xdbeafe,
+      emissiveIntensity: 0.18,
+      roughness: 1,
+      metalness: 0,
+      transparent: true,
+      opacity: 0.76,
+      depthWrite: false,
+    });
+    const cloudPuffGeo = new THREE.IcosahedronGeometry(1, 2);
+    const cloudSpecs: {
+      x: number;
+      y: number;
+      z: number;
+      scale: number;
+      speed: number;
+      phase: number;
+    }[] = [
+      // Cumulus cloud banks behind & framing Mount Merapi's shoulders (IMG_1106_83b1c67a.jpeg)
+      { x: -115, y: 66, z: -175, scale: 8.5, speed: 0.032, phase: 0.2 },
+      { x: -62, y: 74, z: -185, scale: 9.2, speed: 0.028, phase: 1.1 },
+      { x: -18, y: 84, z: -178, scale: 10.5, speed: 0.025, phase: 2.0 },
+      { x: 24, y: 82, z: -182, scale: 9.8, speed: 0.027, phase: 2.9 },
+      { x: 68, y: 70, z: -172, scale: 8.8, speed: 0.03, phase: 3.7 },
+      { x: 122, y: 64, z: -165, scale: 9.0, speed: 0.031, phase: 4.5 },
+      // Mid-sky fair-weather drifting clouds
+      { x: -95, y: 54, z: -95, scale: 6.4, speed: 0.042, phase: 0.8 },
+      { x: -38, y: 58, z: -78, scale: 5.5, speed: 0.045, phase: 1.9 },
+      { x: 46, y: 56, z: -86, scale: 6.2, speed: 0.04, phase: 3.1 },
+      { x: 105, y: 52, z: -102, scale: 7.0, speed: 0.038, phase: 4.2 },
+      { x: -72, y: 48, z: -22, scale: 5.2, speed: 0.048, phase: 2.4 },
+      { x: 76, y: 49, z: -14, scale: 5.4, speed: 0.046, phase: 5.1 },
+      { x: -12, y: 56, z: 18, scale: 4.8, speed: 0.044, phase: 1.5 },
+      { x: 52, y: 52, z: 26, scale: 5.0, speed: 0.041, phase: 3.8 },
+    ];
+    const cloudClusters: { group: THREE.Group; baseX: number; speed: number; phase: number }[] = [];
+
+    cloudSpecs.forEach((cs, idx) => {
+      const cGroup = new THREE.Group();
+      cGroup.position.set(cs.x, cs.y, cs.z);
+      const puffCount = 6;
+      for (let p = 0; p < puffCount; p++) {
+        const puff = new THREE.Mesh(cloudPuffGeo, cloudMat);
+        const ang = (p / puffCount) * Math.PI * 2 + idx * 0.7;
+        const spread = p === 0 ? 0 : 0.95 + (p % 2) * 0.55;
+        const sx = Math.cos(ang) * cs.scale * spread;
+        const sy = (p === 0 ? 0.35 : (p % 3 === 0 ? 0.2 : -0.08)) * cs.scale;
+        const sz = Math.sin(ang) * cs.scale * 0.55 * spread;
+        puff.position.set(sx, sy, sz);
+        const rad = cs.scale * (p === 0 ? 0.95 : 0.62 + (p % 3) * 0.14);
+        puff.scale.set(rad * 1.45, rad * 0.78, rad * 1.05);
+        cGroup.add(puff);
+      }
+      skyCloudsGroup.add(cGroup);
+      cloudClusters.push({ group: cGroup, baseX: cs.x, speed: cs.speed, phase: cs.phase });
+    });
+    scene.add(skyCloudsGroup);
 
     // --- 3. DETAILED COMPOSITE MULTI-PART TREES (Trunk + Forked Branches + 3-Cluster Leaf Canopy) ---
     const treeCount = 120;
@@ -1839,25 +1979,542 @@ export const Merapi3DTour: React.FC<Merapi3DTourProps> = ({
       memorialTerraceGroup.add(gzGroup);
     });
 
-    // Foreground Plaza Guardrail & Symmetrical Entry Pillars
-    const plazaFence = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.08, 0.08), bluePaintMat);
-    plazaFence.position.set(-7.5, 0.65, 11.8);
-    memorialTerraceGroup.add(plazaFence);
-    for (let f = 0; f < 9; f++) {
-      const fPost = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 0.12), greenRailMat);
-      fPost.position.set(-12.8 + f * 1.38, 0.35, 11.8);
-      memorialTerraceGroup.add(fPost);
-    }
-    for (const gx of [-1.2, 1.2]) {
-      const gatePost = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.85, 0.28), brickMat);
-      gatePost.position.set(gx, 0.42, 12.2);
-      const gateCap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.2, 4), bluePaintMat);
+    // Symmetrical Entry Gate Pillars Flanking the Promenade Stairway
+    for (const gx of [-1.62, 1.62]) {
+      const gatePost = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.92, 0.32), brickMat);
+      gatePost.position.set(gx, 0.46, 12.74);
+      const gateCap = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.22, 4), bluePaintMat);
       gateCap.rotation.y = Math.PI / 4;
-      gateCap.position.set(gx, 0.94, 12.2);
+      gateCap.position.set(gx, 1.02, 12.74);
       memorialTerraceGroup.add(gatePost, gateCap);
     }
 
     bunkerGroup.add(memorialTerraceGroup);
+
+    // --- 5a. FOREGROUND PROMENADE WALKWAY & DETAILED GIFT SHOPS / WARUNGS (IMG_1106_83b1c67a.jpeg) ---
+    const shopVillageGroup = new THREE.Group();
+
+    // Stone Retaining Wall & Elevated X-Braced Viewing Promenade Fence (z = 12.75)
+    for (const span of [
+      { xStart: -19.2, xEnd: -1.75 },
+      { xStart: 1.75, xEnd: 19.2 },
+    ]) {
+      const spanLen = span.xEnd - span.xStart;
+      const midX = (span.xStart + span.xEnd) / 2;
+
+      const retainWall = new THREE.Mesh(
+        new THREE.BoxGeometry(spanLen, 1.95, 0.42),
+        cobbleMat
+      );
+      retainWall.position.set(midX, -0.95, 12.75);
+      retainWall.receiveShadow = true;
+      shopVillageGroup.add(retainWall);
+
+      const walkDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(spanLen, 0.14, 0.9),
+        cleanConcreteMat
+      );
+      walkDeck.position.set(midX, -0.05, 12.55);
+      walkDeck.receiveShadow = true;
+      shopVillageGroup.add(walkDeck);
+
+      const topRail = new THREE.Mesh(new THREE.BoxGeometry(spanLen, 0.06, 0.07), darkPipeMat);
+      topRail.position.set(midX, 0.95, 12.76);
+      const botRail = new THREE.Mesh(new THREE.BoxGeometry(spanLen, 0.05, 0.06), darkPipeMat);
+      botRail.position.set(midX, 0.12, 12.76);
+      shopVillageGroup.add(topRail, botRail);
+
+      const bayW = 1.45;
+      const bayCount = Math.floor(spanLen / bayW);
+      const actualBayW = spanLen / bayCount;
+      const diagLen = Math.hypot(actualBayW, 0.8);
+      const diagAng = Math.atan2(0.8, actualBayW);
+
+      for (let b = 0; b <= bayCount; b++) {
+        const px = span.xStart + b * actualBayW;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.96, 0.06), darkPipeMat);
+        post.position.set(px, 0.48, 12.76);
+        shopVillageGroup.add(post);
+
+        if (b < bayCount) {
+          const cx = px + actualBayW / 2;
+          const xBrace1 = new THREE.Mesh(
+            new THREE.BoxGeometry(diagLen, 0.032, 0.032),
+            darkPipeMat
+          );
+          xBrace1.position.set(cx, 0.53, 12.76);
+          xBrace1.rotation.z = diagAng;
+          const xBrace2 = new THREE.Mesh(
+            new THREE.BoxGeometry(diagLen, 0.032, 0.032),
+            darkPipeMat
+          );
+          xBrace2.position.set(cx, 0.53, 12.76);
+          xBrace2.rotation.z = -diagAng;
+          shopVillageGroup.add(xBrace1, xBrace2);
+        }
+      }
+    }
+
+    // Central Concrete Promenade Stairway Descending to Shop Lane (z = 12.8..15.6, y = 0..-1.85)
+    for (let st = 0; st < 7; st++) {
+      const topY = -st * (1.85 / 7);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.34, 0.46), cleanConcreteMat);
+      step.position.set(0, topY - 0.17, 13.0 + st * 0.4);
+      step.castShadow = true;
+      step.receiveShadow = true;
+      shopVillageGroup.add(step);
+    }
+
+    // Materials for Foreground Gift Shops & Warungs
+    const roofRustMat = new THREE.MeshStandardMaterial({
+      map: roofRustTex,
+      roughness: 0.72,
+      metalness: 0.35,
+    });
+    const roofZincMat = new THREE.MeshStandardMaterial({
+      map: roofZincTex,
+      roughness: 0.54,
+      metalness: 0.52,
+    });
+    const roofPatchMat = new THREE.MeshStandardMaterial({
+      map: roofPatchTex,
+      roughness: 0.62,
+      metalness: 0.42,
+    });
+    const timberWallMat = new THREE.MeshStandardMaterial({
+      map: timberSidingTex,
+      roughness: 0.88,
+      metalness: 0.03,
+    });
+    const shopWoodFrameMat = new THREE.MeshStandardMaterial({
+      color: 0x4b3626,
+      roughness: 0.86,
+    });
+    const shopInnerDarkMat = new THREE.MeshStandardMaterial({
+      color: 0x201c19,
+      roughness: 0.92,
+    });
+    const tarpBlueGreyMat = new THREE.MeshStandardMaterial({
+      color: 0xa5b4c4,
+      roughness: 0.88,
+      side: THREE.DoubleSide,
+    });
+    const tarpCreamMat = new THREE.MeshStandardMaterial({
+      color: 0xe5dec9,
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+    });
+    const windowGlassMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      roughness: 0.18,
+      metalness: 0.45,
+    });
+    const tankRedMat = new THREE.MeshStandardMaterial({
+      color: 0xdc2626,
+      roughness: 0.42,
+      metalness: 0.08,
+    });
+    const shopLampGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xfff5d6,
+      emissive: 0xffc864,
+      emissiveIntensity: 1.65,
+    });
+    const shirtColors = [0xdc2626, 0x0284c7, 0xf59e0b, 0xf8fafc, 0x16a34a];
+    const shirtMats = shirtColors.map(
+      (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.82 })
+    );
+
+    const bannerTextures: THREE.CanvasTexture[] = [
+      bannerGiftLeftTex,
+      bannerWarungTex,
+      bannerSouvenirRightTex,
+      bannerJeepBaseTex,
+    ];
+
+    interface ShopConfig {
+      x: number;
+      z: number;
+      width: number;
+      depth: number;
+      roofMat: THREE.Material;
+      wallMat: THREE.Material;
+      tarpMat: THREE.Material;
+      bannerTex?: THREE.CanvasTexture;
+      hasGiftRack: boolean;
+      hasGlazedWindow: boolean;
+      hasStairs: boolean;
+      stairSide: -1 | 1;
+    }
+
+    const buildShopStall = (cfg: ShopConfig) => {
+      const g = new THREE.Group();
+      const baseFloorY = -1.68;
+      g.position.set(cfg.x, 0, cfg.z);
+
+      // 1. Stone & Concrete Stilt Plinth Grounded Firmly in Slope
+      const plinth = new THREE.Mesh(
+        new THREE.BoxGeometry(cfg.width, 0.85, cfg.depth),
+        cobbleMat
+      );
+      plinth.position.set(0, baseFloorY - 0.425, 0);
+      plinth.castShadow = true;
+      plinth.receiveShadow = true;
+      g.add(plinth);
+
+      // Concrete veranda floor lip on storefront side (+Z)
+      const porch = new THREE.Mesh(
+        new THREE.BoxGeometry(cfg.width + 0.2, 0.16, 1.05),
+        cleanConcreteMat
+      );
+      porch.position.set(0, baseFloorY - 0.08, cfg.depth / 2 + 0.48);
+      porch.receiveShadow = true;
+      g.add(porch);
+
+      // 2. Timber / Concrete Walls & Open Shop Recess
+      const wallH = 2.08;
+      const rearWall = new THREE.Mesh(
+        new THREE.BoxGeometry(cfg.width, wallH, 0.16),
+        cfg.wallMat
+      );
+      rearWall.position.set(0, baseFloorY + wallH / 2, -cfg.depth / 2 + 0.08);
+      rearWall.castShadow = true;
+      g.add(rearWall);
+
+      for (const s of [-1, 1]) {
+        const sideWall = new THREE.Mesh(
+          new THREE.BoxGeometry(0.16, wallH, cfg.depth),
+          cfg.wallMat
+        );
+        sideWall.position.set(s * (cfg.width / 2 - 0.08), baseFloorY + wallH / 2, 0);
+        sideWall.castShadow = true;
+        g.add(sideWall);
+      }
+
+      // Dark shop interior recess + warm hanging bulb
+      const interiorBack = new THREE.Mesh(
+        new THREE.BoxGeometry(cfg.width - 0.34, wallH - 0.15, 0.08),
+        shopInnerDarkMat
+      );
+      interiorBack.position.set(0, baseFloorY + wallH / 2, -cfg.depth / 2 + 0.22);
+      const interiorBulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 8, 8),
+        shopLampGlowMat
+      );
+      interiorBulb.position.set(0, baseFloorY + wallH - 0.28, 0.45);
+      g.add(interiorBack, interiorBulb);
+
+      // 3. Detailed Storefront: Service Counter OR Glazed Showcase Windows + Pillars
+      for (const px of [-cfg.width / 2 + 0.1, 0, cfg.width / 2 - 0.1]) {
+        const post = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, wallH, 0.14),
+          shopWoodFrameMat
+        );
+        post.position.set(px, baseFloorY + wallH / 2, cfg.depth / 2 - 0.07);
+        g.add(post);
+      }
+
+      if (cfg.hasGlazedWindow) {
+        // Multi-pane blue/white glazed storefront matching right foreground shop in IMG_1106_83b1c67a.jpeg
+        const lowerBase = new THREE.Mesh(
+          new THREE.BoxGeometry(cfg.width - 0.32, 0.72, 0.14),
+          cleanConcreteMat
+        );
+        lowerBase.position.set(0, baseFloorY + 0.36, cfg.depth / 2 - 0.07);
+        const glassPane = new THREE.Mesh(
+          new THREE.BoxGeometry(cfg.width - 0.38, 1.05, 0.06),
+          windowGlassMat
+        );
+        glassPane.position.set(0, baseFloorY + 1.24, cfg.depth / 2 - 0.07);
+        const frameTop = new THREE.Mesh(
+          new THREE.BoxGeometry(cfg.width - 0.26, 0.1, 0.14),
+          bluePaintMat
+        );
+        frameTop.position.set(0, baseFloorY + 1.78, cfg.depth / 2 - 0.07);
+        g.add(lowerBase, glassPane, frameTop);
+      } else {
+        // Open wooden warung & souvenir counter
+        const counterWall = new THREE.Mesh(
+          new THREE.BoxGeometry(cfg.width - 0.32, 0.85, 0.14),
+          cfg.wallMat
+        );
+        counterWall.position.set(0, baseFloorY + 0.425, cfg.depth / 2 - 0.07);
+        const counterTop = new THREE.Mesh(
+          new THREE.BoxGeometry(cfg.width - 0.24, 0.08, 0.56),
+          shopWoodFrameMat
+        );
+        counterTop.position.set(0, baseFloorY + 0.88, cfg.depth / 2 + 0.08);
+        g.add(counterWall, counterTop);
+      }
+
+      // 4. Overhanging Pitched Corrugated Metal Roof (slightly tilted south for realistic rain shed)
+      const roofW = cfg.width + 0.75;
+      const roofD = cfg.depth + 1.35;
+      const roofSheet = new THREE.Mesh(
+        new THREE.BoxGeometry(roofW, 0.08, roofD),
+        cfg.roofMat
+      );
+      roofSheet.position.set(0, baseFloorY + wallH + 0.18, 0.28);
+      roofSheet.rotation.x = 0.095;
+      roofSheet.castShadow = true;
+      roofSheet.receiveShadow = true;
+      g.add(roofSheet);
+
+      // Front eave timber fascia & rolled tarp awning
+      const eaveFascia = new THREE.Mesh(
+        new THREE.BoxGeometry(roofW + 0.04, 0.12, 0.08),
+        shopWoodFrameMat
+      );
+      eaveFascia.position.set(0, baseFloorY + wallH - 0.05, cfg.depth / 2 + 0.92);
+      g.add(eaveFascia);
+
+      const awning = new THREE.Mesh(
+        new THREE.BoxGeometry(cfg.width - 0.2, 0.65, 0.06),
+        cfg.tarpMat
+      );
+      awning.position.set(0, baseFloorY + wallH - 0.32, cfg.depth / 2 + 0.52);
+      awning.rotation.x = -0.35;
+      g.add(awning);
+
+      // 5. Crisp Shop Sign Banner on Front Eave
+      if (cfg.bannerTex) {
+        const signMat = new THREE.MeshStandardMaterial({
+          map: cfg.bannerTex,
+          roughness: 0.65,
+        });
+        const signBoard = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.78, 0.06), signMat);
+        signBoard.position.set(0, baseFloorY + wallH + 0.16, cfg.depth / 2 + 0.96);
+        g.add(signBoard);
+      }
+
+      // 6. Gift Shop Display Table, Souvenir Crates, Hanging T-Shirt Rack & Warung Bench
+      if (cfg.hasGiftRack) {
+        const tableTop = new THREE.Mesh(
+          new THREE.BoxGeometry(1.55, 0.06, 0.68),
+          shopWoodFrameMat
+        );
+        tableTop.position.set(-cfg.width * 0.22, baseFloorY + 0.68, cfg.depth / 2 + 0.45);
+        g.add(tableTop);
+        for (const lx of [-0.66, 0.66]) {
+          const leg = new THREE.Mesh(
+            new THREE.BoxGeometry(0.06, 0.68, 0.54),
+            shopWoodFrameMat
+          );
+          leg.position.set(-cfg.width * 0.22 + lx, baseFloorY + 0.34, cfg.depth / 2 + 0.45);
+          g.add(leg);
+        }
+        // Stacked gift boxes / souvenir jars on table
+        for (let bx = 0; bx < 4; bx++) {
+          const giftBox = new THREE.Mesh(
+            new THREE.BoxGeometry(0.24, 0.18 + (bx % 2) * 0.08, 0.22),
+            shirtMats[(bx + 1) % shirtMats.length]
+          );
+          giftBox.position.set(
+            -cfg.width * 0.22 - 0.45 + bx * 0.3,
+            baseFloorY + 0.8,
+            cfg.depth / 2 + 0.45
+          );
+          g.add(giftBox);
+        }
+
+        // Hanging Merapi Souvenir T-Shirt Rack
+        const rackBar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.02, 0.02, 1.45, 8),
+          darkPipeMat
+        );
+        rackBar.rotation.z = Math.PI / 2;
+        rackBar.position.set(cfg.width * 0.24, baseFloorY + 1.42, cfg.depth / 2 + 0.42);
+        g.add(rackBar);
+        for (let sh = 0; sh < 5; sh++) {
+          const shirt = new THREE.Mesh(
+            new THREE.BoxGeometry(0.22, 0.44, 0.05),
+            shirtMats[sh % shirtMats.length]
+          );
+          shirt.position.set(
+            cfg.width * 0.24 - 0.52 + sh * 0.26,
+            baseFloorY + 1.18,
+            cfg.depth / 2 + 0.42
+          );
+          g.add(shirt);
+        }
+      } else {
+        // Warung wooden bench & red/blue plastic stools
+        const bench = new THREE.Mesh(
+          new THREE.BoxGeometry(1.75, 0.08, 0.42),
+          shopWoodFrameMat
+        );
+        bench.position.set(-cfg.width * 0.15, baseFloorY + 0.42, cfg.depth / 2 + 0.52);
+        g.add(bench);
+        for (let st = 0; st < 2; st++) {
+          const stool = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.16, 0.19, 0.42, 8),
+            st === 0 ? tankRedMat : bluePaintMat
+          );
+          stool.position.set(cfg.width * 0.25 + st * 0.55, baseFloorY + 0.21, cfg.depth / 2 + 0.55);
+          g.add(stool);
+        }
+      }
+
+      // 7. Flanking Front Concrete Stairs Descending onto Foreground Shop Lane
+      if (cfg.hasStairs) {
+        const stairX = cfg.stairSide * (cfg.width / 2 + 0.48);
+        for (let s = 0; s < 5; s++) {
+          const stMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.95, 0.34, 0.48),
+            cleanConcreteMat
+          );
+          stMesh.position.set(stairX, baseFloorY - 0.1 - s * 0.16, cfg.depth / 2 + 0.2 + s * 0.45);
+          stMesh.receiveShadow = true;
+          g.add(stMesh);
+        }
+      }
+
+      return g;
+    };
+
+    const shopConfigs: ShopConfig[] = [
+      {
+        x: -16.2,
+        z: 17.6,
+        width: 4.4,
+        depth: 4.4,
+        roofMat: roofRustMat,
+        wallMat: timberWallMat,
+        tarpMat: tarpCreamMat,
+        hasGiftRack: false,
+        hasGlazedWindow: false,
+        hasStairs: true,
+        stairSide: -1,
+      },
+      {
+        x: -11.0,
+        z: 17.4,
+        width: 5.5,
+        depth: 4.6,
+        roofMat: roofRustMat,
+        wallMat: timberWallMat,
+        tarpMat: tarpCreamMat,
+        bannerTex: bannerGiftLeftTex,
+        hasGiftRack: true,
+        hasGlazedWindow: false,
+        hasStairs: false,
+        stairSide: 1,
+      },
+      {
+        x: -5.2,
+        z: 17.3,
+        width: 5.2,
+        depth: 4.5,
+        roofMat: roofPatchMat,
+        wallMat: weatheredWallMat,
+        tarpMat: tarpBlueGreyMat,
+        bannerTex: bannerWarungTex,
+        hasGiftRack: false,
+        hasGlazedWindow: false,
+        hasStairs: false,
+        stairSide: -1,
+      },
+      {
+        x: 5.3,
+        z: 17.3,
+        width: 5.4,
+        depth: 4.6,
+        roofMat: roofZincMat,
+        wallMat: timberWallMat,
+        tarpMat: tarpBlueGreyMat,
+        bannerTex: bannerSouvenirRightTex,
+        hasGiftRack: true,
+        hasGlazedWindow: true,
+        hasStairs: true,
+        stairSide: -1,
+      },
+      {
+        x: 11.4,
+        z: 17.5,
+        width: 5.8,
+        depth: 4.7,
+        roofMat: roofZincMat,
+        wallMat: whitePlasterMat,
+        tarpMat: tarpBlueGreyMat,
+        bannerTex: bannerJeepBaseTex,
+        hasGiftRack: true,
+        hasGlazedWindow: true,
+        hasStairs: true,
+        stairSide: 1,
+      },
+    ];
+
+    shopConfigs.forEach((cfg) => {
+      shopVillageGroup.add(buildShopStall(cfg));
+    });
+
+    // Iconic Red Polyethylene Water Tanks (Toren Air) on Raised Scaffold Towers Behind Shop Eaves
+    const tankTowers: { x: number; z: number; count: number }[] = [
+      { x: -8.05, z: 14.55, count: 2 },
+      { x: 2.45, z: 14.55, count: 1 },
+    ];
+    tankTowers.forEach((tt) => {
+      const stand = new THREE.Group();
+      stand.position.set(tt.x, -2.0, tt.z);
+      const standBase = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 2.35, 0.9),
+        shopWoodFrameMat
+      );
+      standBase.position.y = 1.175;
+      stand.add(standBase);
+
+      for (let k = 0; k < tt.count; k++) {
+        const ox = tt.count === 2 ? (k === 0 ? -0.28 : 0.28) : 0;
+        const tankBody = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.28, 0.72, 14),
+          tankRedMat
+        );
+        tankBody.position.set(ox, 2.71, 0);
+        tankBody.castShadow = true;
+        const tankLid = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.26, 0.1, 14),
+          darkPipeMat
+        );
+        tankLid.position.set(ox, 3.12, 0);
+        stand.add(tankBody, tankLid);
+      }
+      shopVillageGroup.add(stand);
+    });
+
+    // Concrete Sidewalk Promenade Along Front of Shops (z = 20.6..22.9) + Flanking Green Shrubs
+    const shopLane = new THREE.Mesh(
+      new THREE.BoxGeometry(37.5, 0.12, 2.3),
+      cleanConcreteMat
+    );
+    shopLane.position.set(0, -1.9, 21.8);
+    shopLane.receiveShadow = true;
+    shopVillageGroup.add(shopLane);
+
+    const shopShrubGeo = new THREE.IcosahedronGeometry(0.68, 1);
+    const shopShrubMat = new THREE.MeshStandardMaterial({
+      map: foliageTex,
+      color: 0x3f6b2c,
+      roughness: 0.9,
+    });
+    const shopShrubSpots: [number, number, number][] = [
+      [-20.2, 19.6, 1.35],
+      [-15.6, 23.6, 1.1],
+      [-9.2, 23.7, 0.95],
+      [-2.35, 19.4, 0.78],
+      [4.5, 23.7, 0.95],
+      [11.8, 23.6, 1.05],
+      [16.8, 19.8, 1.3],
+      [18.2, 23.3, 1.2],
+    ];
+    shopShrubSpots.forEach(([sx, sz, ss]) => {
+      const sy = getTerrainHeight(sx, sz);
+      const bush = new THREE.Mesh(shopShrubGeo, shopShrubMat);
+      bush.position.set(sx, sy + 0.45 * ss, sz);
+      bush.scale.set(ss * 1.15, ss * 0.95, ss * 1.15);
+      bush.castShadow = true;
+      shopVillageGroup.add(bush);
+    });
+
+    bunkerGroup.add(shopVillageGroup);
 
     // --- 5b. SEAMLESS GRASS-BLENDED VOLCANIC DIRT & TURF COVERING OVER BUNKER ---
     const bunkerDirtCoverGroup = new THREE.Group();
@@ -2142,6 +2799,8 @@ export const Merapi3DTour: React.FC<Merapi3DTourProps> = ({
 
       const isPresent = currentEra === 'present';
       memorialTerraceGroup.visible = isPresent && !isCutaway;
+      shopVillageGroup.visible = isPresent && !isCutaway;
+      skyCloudsGroup.visible = currentEra === 'present' || currentEra === 'pre2006';
       centralMoundGroup.visible = isPresent;
       mudSpillMesh.visible = isPresent;
       tunnelArchGroup.visible = !isCutaway;
@@ -2224,6 +2883,10 @@ export const Merapi3DTour: React.FC<Merapi3DTourProps> = ({
       for (const p of plumePuffs) {
         p.mesh.position.x = p.baseX + Math.sin(elapsed * 0.35 + p.offset) * 1.6;
         p.mesh.position.y = p.baseY + Math.cos(elapsed * 0.28 + p.offset) * 0.55;
+      }
+
+      for (const cl of cloudClusters) {
+        cl.group.position.x = cl.baseX + Math.sin(elapsed * cl.speed + cl.phase) * 16;
       }
 
       if (st.viewMode === 'pov') {
@@ -2351,6 +3014,11 @@ export const Merapi3DTour: React.FC<Merapi3DTourProps> = ({
         terrainTex,
         foliageTex,
         merapiSlopeTex,
+        roofRustTex,
+        roofZincTex,
+        roofPatchTex,
+        timberSidingTex,
+        ...bannerTextures,
       ].forEach((t) => t.dispose());
       scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {

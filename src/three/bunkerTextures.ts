@@ -497,3 +497,154 @@ export function createMerapiSlopeTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+export function createCorrugatedRoofSheetTexture(
+  variant: 'rust' | 'zinc' | 'patched'
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  const base =
+    variant === 'rust' ? '#7b3828' : variant === 'zinc' ? '#7d8184' : '#6f6c66';
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Corrugated vertical ribs across metal roof sheets
+  const ribs = 32;
+  const ribW = 512 / ribs;
+  for (let i = 0; i < ribs; i++) {
+    const x = i * ribW;
+    const g = ctx.createLinearGradient(x, 0, x + ribW, 0);
+    g.addColorStop(0, 'rgba(20, 18, 16, 0.34)');
+    g.addColorStop(0.45, 'rgba(255, 252, 245, 0.2)');
+    g.addColorStop(1, 'rgba(20, 18, 16, 0.34)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, 0, ribW, 512);
+  }
+
+  // Horizontal overlapping metal sheet seams
+  ctx.strokeStyle = 'rgba(28, 25, 22, 0.48)';
+  ctx.lineWidth = 3;
+  for (let y = 128; y < 512; y += 128) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
+
+  // Weathering rust streaks & pale skylight panels (matching IMG_1106_83b1c67a.jpeg)
+  for (let i = 0; i < 65; i++) {
+    const px = Math.random() * 512;
+    const py = Math.random() * 512;
+    const r = 10 + Math.random() * 34;
+    const g = ctx.createRadialGradient(px, py, 2, px, py, r);
+    const isRust = variant === 'rust' || Math.random() > 0.45;
+    g.addColorStop(
+      0,
+      isRust ? 'rgba(116, 52, 32, 0.38)' : 'rgba(165, 168, 166, 0.25)'
+    );
+    g.addColorStop(1, 'rgba(90, 60, 45, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (variant === 'rust' || variant === 'patched') {
+    const patchSpots =
+      variant === 'rust'
+        ? [
+            [80, 140, 42, 95],
+            [290, 270, 38, 105],
+            [410, 40, 44, 82],
+          ]
+        : [
+            [60, 20, 64, 110],
+            [210, 260, 52, 118],
+            [360, 130, 58, 120],
+          ];
+    patchSpots.forEach(([sx, sy, sw, sh]) => {
+      ctx.fillStyle = 'rgba(222, 226, 224, 0.56)';
+      ctx.fillRect(sx, sy, sw, sh);
+    });
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1);
+  return tex;
+}
+
+export function createTimberSidingTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#6a5846';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const planks = 14;
+  const plankH = 512 / planks;
+  for (let p = 0; p < planks; p++) {
+    const y = p * plankH;
+    const tone = 82 + Math.floor(Math.random() * 34);
+    ctx.fillStyle = `rgb(${tone + 18}, ${tone + 6}, ${tone - 8})`;
+    ctx.fillRect(0, y + 2, 512, plankH - 3);
+    ctx.fillStyle = 'rgba(32, 24, 18, 0.55)';
+    ctx.fillRect(0, y, 512, 2);
+  }
+
+  for (let i = 0; i < 320; i++) {
+    const gx = Math.random() * 512;
+    const gy = Math.random() * 512;
+    ctx.fillStyle = 'rgba(42, 32, 22, 0.22)';
+    ctx.fillRect(gx, gy, 24 + Math.random() * 55, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+export function createShopBannerTexture(
+  title: string,
+  subtitle: string,
+  bgHex: string,
+  accentHex: string,
+  textHex = '#111827'
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 0, 512, 192);
+
+  ctx.fillStyle = accentHex;
+  ctx.fillRect(0, 0, 512, 24);
+  ctx.fillRect(0, 168, 512, 24);
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(10, 10, 492, 172);
+
+  ctx.fillStyle = textHex;
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 40px sans-serif';
+  ctx.fillText(title, 256, 94);
+
+  ctx.font = '600 22px sans-serif';
+  ctx.fillText(subtitle, 256, 138);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
